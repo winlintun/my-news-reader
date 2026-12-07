@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HY-MT Burmese Translator</title>
+  <style>
+    body { font: 13.5px system-ui, -apple-system, sans-serif; width: 340px; margin: 14px; color: #202124; }
+    label { display: block; margin: 10px 0 4px; font-weight: 600; }
+    label:first-of-type { margin-top: 0; }
+    input, select { box-sizing: border-box; width: 100%; padding: 7px 8px; border: 1px solid #c7ccd1; border-radius: 6px; font: inherit; }
+    .row { display: flex; gap: 6px; align-items: end; }
+    .row > div { flex: 1; }
+    .row > .narrow { flex: 0 0 76px; }
+    .model-row { display: flex; gap: 6px; align-items: stretch; }
+    .model-row input { flex: 1; min-width: 0; }
+    .model-row button { margin-top: 0; width: auto; padding: 0 10px; background: #f3f5f8; color: #202124; border-color: #c7ccd1; font-weight: 500; font-size: 12.5px; }
+    .model-row button:hover { background: #e6eaef; }
+    button { margin-top: 10px; width: 100%; padding: 8px 10px; cursor: pointer; border-radius: 6px; border: 1px solid #2457a7; background: #2457a7; color: #fff; font: inherit; font-weight: 600; }
+    button:hover { background: #1d4789; }
+    button:disabled { opacity: 0.6; cursor: default; }
+    .secondary-row { display: flex; gap: 6px; margin-top: 8px; }
+    .secondary-row button { margin-top: 0; flex: 1; background: #f3f5f8; color: #202124; border-color: #c7ccd1; font-weight: 500; padding: 6px 8px; }
+    .secondary-row button:hover { background: #e6eaef; }
+    #status { margin-top: 10px; min-height: 1.4em; color: #444; white-space: pre-wrap; font-size: 12.5px; }
+    .hint { color: #666; font-size: 11.5px; line-height: 1.4; margin: 4px 0 0; }
+  </style>
+</head>
+<body>
+  <label for="endpoint">Local model API endpoint</label>
+  <input id="endpoint" type="url" value="http://127.0.0.1:9931/v1/chat/completions" spellcheck="false">
+  <p class="hint">Desktop: 127.0.0.1. Phone: your desktop LAN IP (e.g. http://192.168.1.20:9931/v1/chat/completions).</p>
+
+  <div class="row">
+    <div>
+      <label for="model">Running server model</label>
+      <div class="model-row">
+        <input id="model" type="text" placeholder="Auto-detecting…" spellcheck="false">
+        <button id="detect" type="button" title="Query /v1/models from server">Detect</button>
+      </div>
+    </div>
+    <div class="narrow">
+      <label for="concurrency">Parallel</label>
+      <select id="concurrency">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+      </select>
+    </div>
+  </div>
+  <p class="hint">Auto-detected from <code>/v1/models</code>; prompt adapts to Hy-MT3, TranslateGemma, Qwen3, or general GGUF.</p>
+
+  <button id="translate" type="button">Translate this page</button>
+
+  <div class="secondary-row">
+    <button id="stop" type="button">Stop</button>
+    <button id="toggle" type="button">Show / Hide</button>
+    <button id="clear" type="button">Clear</button>
+  </div>
+
+  <div id="status" role="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
