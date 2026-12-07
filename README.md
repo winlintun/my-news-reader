@@ -22,19 +22,27 @@ Translations are inserted directly below each original block so you can read bil
 
 ## 1. Quick Start
 
-1. Install a recent [`llama.cpp`](https://github.com/ggml-org/llama.cpp) build that includes `llama-server`.
-2. Start `llama-server` with **`Hy-MT3-1.8B-Q8_0.gguf`** (recommended based on Burmese quality):
+1. Install `llama` (provides `llama serve`):
    ```bash
-   llama serve -m "$HOME/Desktop/hf_models/Hy-MT3-1.8B-Q8_0.gguf" \
+   curl -LsSf https://llama.app/install.sh | sh
+   ```
+2. Download the **`Hy-MT3-1.8B`** GGUF model into `$HOME/Desktop/hf_models`:
+   ```bash
+   mkdir -p "$HOME/Desktop/hf_models"
+   curl -L "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf?download=true" \
+     -o "$HOME/Desktop/hf_models/Hy-MT3-1.8B-Q4_K_M.gguf"
+   ```
+   Direct download link: [Hy-MT3-1.8B-Q4_K_M.gguf](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf?download=true) *(or use `Hy-MT3-1.8B-Q8_0.gguf` from the same repo for higher precision)*.
+3. Start the server using the included launcher script:
+   ```bash
+   ./run-llama.sh
+   ```
+   Or run `llama serve` directly:
+   ```bash
+   llama serve -m "$HOME/Desktop/hf_models/Hy-MT3-1.8B-Q4_K_M.gguf" \
      --host 127.0.0.1 --port 9931 \
      -c 8192 -ngl 99 \
      --temp 0.7 --top-p 0.6 --top-k 20 --repeat-penalty 1.05
-   ```
-3. Or test **`MiLMMT-46-4B-v1.0.Q4_K_M.gguf`** (very fast ~1.2s; extension automatically switches to raw `/v1/completions` prompt):
-   ```bash
-   llama serve -m "$HOME/Desktop/hf_models/MiLMMT-46-4B-v1.0.Q4_K_M.gguf" \
-     --host 127.0.0.1 --port 9931 \
-     -c 8192 -ngl 99 --temp 0 --top-k 1
    ```
 4. Load this folder (`hy-mt-page-translator`) as an unpacked extension in `chrome://extensions` or `brave://extensions`.
 5. Open any web page, click the extension icon (it auto-detects the running model from `/v1/models`), and click **Translate this page**.
