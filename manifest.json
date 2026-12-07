@@ -1,15 +1,26 @@
 {
   "manifest_version": 3,
   "name": "HY-MT Burmese Page Translator",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Translate visible page blocks into Burmese using a local GGUF server (recommended: Hy-MT3-1.8B-Q8_0).",
   "permissions": ["activeTab", "scripting", "storage"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_title": "Translate page to Burmese",
     "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   }
 }

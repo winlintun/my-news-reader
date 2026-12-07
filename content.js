@@ -17,7 +17,7 @@
     if (!host) {
       host = document.createElement("div");
       host.id = STATUS_HOST_ID;
-      host.style.cssText = "position:fixed;top:12px;right:12px;z-index:2147483647";
+      host.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647";
       const shadow = host.attachShadow({ mode: "open" });
 
       const style = document.createElement("style");
@@ -34,6 +34,18 @@
           flex-direction: column;
           gap: 8px;
         }
+        #launcher {
+          border: 0;
+          border-radius: 999px;
+          padding: 12px 16px;
+          background: #2457a7;
+          color: #fff;
+          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+          font: 600 14px/1.2 system-ui, -apple-system, sans-serif;
+          min-height: 44px;
+          cursor: pointer;
+        }
+        #launcher:hover { background: #1d4789; }
         #box.error { background: #a12622; }
         #row {
           display: flex;
@@ -68,8 +80,19 @@
         #closeBtn:hover { background: rgba(255, 255, 255, 0.2); }
       `;
 
+      const launcher = document.createElement("button");
+      launcher.id = "launcher";
+      launcher.type = "button";
+      launcher.textContent = "မြန်မာဘာသာပြန်";
+      launcher.title = "Translate this page into Burmese";
+      launcher.addEventListener("click", async () => {
+        const { concurrency = 1 } = await chrome.storage.local.get({ concurrency: 1 });
+        void translatePage({ concurrency });
+      });
+
       const box = document.createElement("div");
       box.id = "box";
+      box.style.display = "none";
 
       const row = document.createElement("div");
       row.id = "row";
@@ -81,7 +104,10 @@
       closeBtn.title = "Dismiss";
       closeBtn.textContent = "×";
       closeBtn.addEventListener("click", () => {
-        if (!running) host.remove();
+        if (!running) {
+          host.shadowRoot.getElementById("box").style.display = "none";
+          host.shadowRoot.getElementById("launcher").style.display = "inline-block";
+        }
       });
       row.append(textEl, closeBtn);
 
@@ -106,9 +132,16 @@
       clearBtn.textContent = "Clear";
       clearBtn.addEventListener("click", () => clearTranslations());
 
-      actions.append(stopBtn, toggleBtn, clearBtn);
+      const settingsBtn = document.createElement("button");
+      settingsBtn.type = "button";
+      settingsBtn.textContent = "Settings";
+      settingsBtn.addEventListener("click", () => {
+        chrome.runtime.sendMessage({ type: "HY_OPEN_OPTIONS" }).catch(() => {});
+      });
+
+      actions.append(stopBtn, toggleBtn, clearBtn, settingsBtn);
       box.append(row, actions);
-      shadow.append(style, box);
+      shadow.append(style, launcher, box);
       document.documentElement.appendChild(host);
     }
     return host;
@@ -123,9 +156,12 @@
     const toggleBtn = shadow.getElementById("toggleBtn");
     const clearBtn = shadow.getElementById("clearBtn");
     const closeBtn = shadow.getElementById("closeBtn");
+    const launcher = shadow.getElementById("launcher");
 
     textEl.textContent = text;
     box.className = isError ? "error" : "";
+    box.style.display = "flex";
+    launcher.style.display = "none";
 
     const hasTranslations = document.querySelector(`.${TRANSLATION_CLASS}`) !== null;
     stopBtn.style.display = running ? "inline-block" : "none";
@@ -388,4 +424,6 @@
     }
     return false;
   });
+
+  getStatusHost();
 })();

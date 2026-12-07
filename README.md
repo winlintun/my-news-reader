@@ -15,7 +15,7 @@ Translations are inserted directly below each original block so you can read bil
 3. [Verifying the Server with `curl`](#3-verifying-the-server-with-curl)
 4. [Installing & Reloading the Extension](#4-installing--reloading-the-extension)
 5. [Detailed Usage Guide](#5-detailed-usage-guide)
-6. [Using from Another Device on LAN (Phone / Tablet)](#6-using-from-another-device-on-lan-phone--tablet)
+6. [Running on a Linux Server (systemd + Cloudflare Tunnel / LAN)](#6-running-on-a-linux-server-systemd--cloudflare-tunnel--lan)
 7. [GGUF Model Test Results & Alternatives](#7-gguf-model-test-results--alternatives)
 8. [Troubleshooting](#8-troubleshooting)
 9. [Project Structure & Limitations](#9-project-structure--limitations)
@@ -142,6 +142,7 @@ You should receive a JSON response containing `choices[0].message.content` with 
 | Control | Default | Description |
 | --- | --- | --- |
 | **Local model API endpoint** | `http://127.0.0.1:9931/v1/chat/completions` | Must be `http://` or `https://` and end with `/v1/chat/completions`. First use prompts for host permission. |
+| **Cloudflare Access credentials** | blank | Optional Client ID and Client Secret for a Tunnel hostname protected by an Access Service Auth policy. Store both or leave both blank. |
 | **Model name** | `Hy-MT3-1.8B` | Sent in the API payload and used to separate cached translations per model. Useful when switching GGUF models to compare output. |
 | **Parallel** | `1` | Number of simultaneous requests (`1` to `4`). Match this with `llama-server --parallel N`. |
 | **Translate this page** | — | Starts translating all untranslated visible blocks on the active tab. |
@@ -151,7 +152,7 @@ You should receive a JSON response containing `choices[0].message.content` with 
 
 ### On-Page Floating Status Bar
 
-When translation starts, a floating status box appears in the top-right corner of the page showing:
+An always-available floating **မြန်မာဘာသာပြန်** button appears near the bottom-right of supported pages. Tap it to translate without opening the extension toolbar popup; use the panel's **Settings** button to configure the API endpoint and optional Access token. When translation starts, a floating status box shows:
 - Live progress (e.g., `Translated 12/45 · 3 cached`)
 - **Stop** button while translating
 - **Hide / Show** button once at least one block is translated
@@ -178,9 +179,46 @@ When translation starts, a floating status box appears in the top-right corner o
 
 ---
 
-## 6. Using from Another Device on LAN (Phone / Tablet)
+## 6. Running on a Linux Server (`systemd` + Cloudflare Tunnel / LAN)
 
-The GGUF model stays on your desktop; the phone/tablet only sends text over your private Wi-Fi.
+You can host the GGUF model on a headless Linux server (home server or VPS) and connect from your desktop or phone.
+
+### A. Keep `llama-server` Running on Linux (`systemd`)
+
+1. Download the model on your Linux server (for example into `~/hf_models`):
+   ```bash
+   mkdir -p "$HOME/hf_models"
+   curl -L "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q8_0.gguf?download=true" \
+     -o "$HOME/hf_models/Hy-MT3-1.8B-Q8_0.gguf"
+   ```
+2. Test `run-llama.sh` first:
+   ```bash
+   MODELS_DIR="$HOME/hf_models" ./run-llama.sh Hy-MT3-1.8B-Q8_0.gguf --cpu --threads 4
+   ```
+   *(Omit `--cpu` if your Linux server has a supported GPU.)*
+3. Install the included [`hy-mt-llama.service`](hy-mt-llama.service) unit so the model starts automatically on boot and restarts on failure:
+   ```bash
+   sudo cp hy-mt-llama.service /etc/systemd/system/hy-mt-llama.service
+   # Edit User, WorkingDirectory, MODELS_DIR, and --threads / --cpu as needed:
+   sudo nano /etc/systemd/system/hy-mt-llama.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now hy-mt-llama.service
+   sudo systemctl status hy-mt-llama.service
+   ```
+4. Verify locally on the Linux server:
+   ```bash
+   curl -s http://127.0.0.1:9931/v1/models
+   ```
+
+### B. Cloudflare Tunnel (remote access without router port forwarding)
+
+Keep `llama-server` bound to `127.0.0.1:9931` (the default in `run-llama.sh` and `hy-mt-llama.service`). In Cloudflare Zero Trust, create a Tunnel published application route such as `translate.example.com` -> `http://127.0.0.1:9931`. Do not use `--lan`, bind the model server to `0.0.0.0`, or open/forward port 9931 for this setup; the `cloudflared` connector makes the outbound tunnel.
+
+Protect the hostname with a Self-hosted Access application and a **Service Auth** policy whose Include selector is a **Service Token**. Create the token in Zero Trust > Access > Service Auth > Service Tokens. In the extension popup or the on-page **Settings** page, set the endpoint to `https://translate.example.com/v1/chat/completions`, and enter both the token's Client ID and Client Secret. The extension sends Cloudflare's `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers for `/v1/models` and translation requests. Keep the secret private; it is stored in this browser profile's extension storage and must not be committed or distributed in a public build. Revoke/rotate a leaked token.
+
+The model inference remains on your Linux machine, but page text submitted for translation passes through Cloudflare's network. The extension only sends extracted text after you start translation; it does not send the page URL, cookies, or full HTML. The page-level floating control requires broad HTTP/HTTPS website access. Review that browser permission and use only on trusted pages.
+
+### C. Direct LAN access (not needed when using Tunnel)
 
 1. Find your desktop's local IPv4 address:
    ```bash
@@ -203,7 +241,7 @@ The GGUF model stays on your desktop; the phone/tablet only sends text over your
 
 > **Security Warning:** Do not expose port `9931` to the public internet or port-forward it on your router. `llama-server` has no authentication by default.
 
-> **Android Browser Note:** Chrome for Android does not support Chrome extensions. Brave Android extension support is experimental and version-dependent. You need an extension-capable Chromium browser on Android to load unpacked extensions.
+> **Android Browser Note:** Chrome for Android does not support regular Chrome extensions. As of 2026-12-07, Brave Android extension support is experimental and version-dependent; phone toolbar/popup UI may be unavailable. In a Brave Beta build that supports extension installation, the page's floating **မြန်မာဘာသာပြန်** launcher and **Settings** action provide an on-page path to configure the Tunnel and start translation. Check `brave://flags/#brave-android-extensions` and `brave://extensions`; some phone builds may still not support installing or operating extensions.
 
 ---
 
@@ -295,11 +333,13 @@ The extension queries `GET /v1/models` on your running `llama-server` and automa
 ## 9. Project Structure & Limitations
 
 ### Files
-- `run-llama.sh` — Interactive launcher script for local `.gguf` models with per-model `llama serve` flags
-- `manifest.json` — Extension manifest (MV3, permissions, popup, service worker)
-- `background.js` — Service worker handling `llama-server` requests, `Hy-MT3` sampling params, `AbortController` cancellation, and 500-entry session LRU cache
-- `content.js` — DOM block extraction, Myanmar script detection, viewport-first sorting, parallel worker pool, shadow-DOM Burmese blocks (light/dark mode), and floating status bar
-- `popup.html` & `popup.js` — Settings UI (endpoint, model name, concurrency) and page controls (Translate, Stop, Show/Hide, Clear)
+- `run-llama.sh` — Interactive/CLI launcher script for local `.gguf` models with per-model `llama serve` flags (`--cpu`, `--threads`, `--lan`, `--parallel`, `--port`)
+- `hy-mt-llama.service` — `systemd` service template for running `llama-server` 24/7 on a Linux server
+- `manifest.json` — Extension manifest (MV3, permissions, content script, popup, options page, service worker)
+- `background.js` — Service worker handling `llama-server` requests, optional Cloudflare Access service-token headers, `Hy-MT3` sampling params, `AbortController` cancellation, and 500-entry session LRU cache
+- `content.js` — DOM block extraction, Myanmar script detection, viewport-first sorting, parallel worker pool, shadow-DOM Burmese blocks (light/dark mode), and floating launcher/status bar
+- `popup.html` & `popup.js` — Popup settings UI (endpoint, optional Cloudflare Access token, model name, concurrency) and page controls (Translate, Stop, Show/Hide, Clear)
+- `options.html` & `options.js` — Full-tab Settings page reachable from the on-page floating panel (useful on mobile/Android browsers)
 
 ### Limitations
 - Only visible `p`, `h1`–`h6`, and `li` elements outside `nav`, `header`, `footer`, `aside`, `pre`, and `code` are translated.

@@ -274,13 +274,25 @@ function getModelsUrl(endpoint) {
   return `${url.origin}${basePath}/v1/models`;
 }
 
-async function fetchServerModel(endpoint) {
+function getAccessHeaders(accessClientId, accessClientSecret) {
+  if (!accessClientId && !accessClientSecret) return {};
+  if (!accessClientId || !accessClientSecret) {
+    throw new Error("Both Cloudflare Access service-token values are required.");
+  }
+  return {
+    "CF-Access-Client-Id": accessClientId,
+    "CF-Access-Client-Secret": accessClientSecret
+  };
+}
+
+async function fetchServerModel(endpoint, accessClientId, accessClientSecret) {
   const modelsUrl = getModelsUrl(endpoint);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 5000);
   try {
     const response = await fetch(modelsUrl, {
       method: "GET",
+      headers: getAccessHeaders(accessClientId, accessClientSecret),
       signal: controller.signal
     });
     if (!response.ok) {
@@ -303,6 +315,13 @@ async function fetchServerModel(endpoint) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "HY_OPEN_OPTIONS") {
+    chrome.runtime.openOptionsPage()
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: error?.message || String(error) }));
+    return true;
+  }
+
   if (message?.type === "HY_ABORT_RUN") {
     abortByRun(message.runId);
     sendResponse({ ok: true });
@@ -320,7 +339,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       try {
         const endpoint = String(message.endpoint || DEFAULT_ENDPOINT).trim();
-        const model = await fetchServerModel(endpoint);
+        const { accessClientId = "", accessClientSecret = "" } =
+          await chrome.storage.local.get({ accessClientId: "", accessClientSecret: "" });
+        const model = await fetchServerModel(endpoint, accessClientId, accessClientSecret);
         await chrome.storage.local.set({ model });
         sendResponse({ ok: true, model });
       } catch (error) {
@@ -347,10 +368,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       const {
         endpoint = DEFAULT_ENDPOINT,
-        model = DEFAULT_MODEL
+        model = DEFAULT_MODEL,
+        accessClientId = "",
+        accessClientSecret = ""
       } = await chrome.storage.local.get({
         endpoint: DEFAULT_ENDPOINT,
-        model: DEFAULT_MODEL
+        model: DEFAULT_MODEL,
+        accessClientId: "",
+        accessClientSecret: ""
       });
 
       const activeModel = String(model || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
@@ -371,7 +396,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const { url, payload, isCompletion } = buildRequest(endpoint, activeModel, text);
       const response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getAccessHeaders(accessClientId, accessClientSecret)
+        },
         signal: controller.signal,
         body: JSON.stringify(payload)
       });

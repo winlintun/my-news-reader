@@ -7,6 +7,7 @@ PORT="9931"
 PARALLEL="1"
 NGL="99"
 CTX="8192"
+THREADS=""
 MODEL_ARG=""
 
 usage() {
@@ -16,6 +17,7 @@ Usage: ./run-llama.sh [MODEL_FILE_OR_PATH] [OPTIONS]
 Options:
   --lan              Bind to 0.0.0.0 for phone/LAN access (default: 127.0.0.1)
   --cpu              Disable GPU offload (-ngl 0)
+  --threads N        Number of CPU threads (-t N, useful on CPU-only Linux servers)
   --parallel N       Number of parallel slots (default: 1)
   --port PORT        Server port (default: 9931)
   --ctx SIZE         Context size (default: 8192)
@@ -25,6 +27,7 @@ Options:
 Examples:
   ./run-llama.sh
   ./run-llama.sh Hy-MT3-1.8B-Q8_0.gguf
+  ./run-llama.sh Hy-MT3-1.8B-Q8_0.gguf --cpu --threads 6
   ./run-llama.sh MiLMMT-46-4B-v1.0.Q4_K_M.gguf --parallel 2
   ./run-llama.sh Hy-MT3-1.8B-Q8_0.gguf --lan --port 9931
 EOF
@@ -39,6 +42,10 @@ while [[ $# -gt 0 ]]; do
     --cpu)
       NGL="0"
       shift
+      ;;
+    --threads)
+      THREADS="${2:?Missing value for --threads}"
+      shift 2
       ;;
     --parallel)
       PARALLEL="${2:?Missing value for --parallel}"
@@ -150,8 +157,11 @@ CMD=(
   -c "$CTX"
   -ngl "$NGL"
   --parallel "$PARALLEL"
-  "${EXTRA_ARGS[@]}"
 )
+if [[ -n "$THREADS" ]]; then
+  CMD+=(-t "$THREADS")
+fi
+CMD+=("${EXTRA_ARGS[@]}")
 
 echo "------------------------------------------------------------"
 echo "Model   : $MODEL_NAME"

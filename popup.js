@@ -4,6 +4,8 @@ const DEFAULT_CONCURRENCY = 1;
 
 const endpointInput = document.getElementById("endpoint");
 const modelInput = document.getElementById("model");
+const cfAccessClientIdInput = document.getElementById("cfAccessClientId");
+const cfAccessClientSecretInput = document.getElementById("cfAccessClientSecret");
 const detectButton = document.getElementById("detect");
 const concurrencySelect = document.getElementById("concurrency");
 const status = document.getElementById("status");
@@ -22,6 +24,15 @@ function validateEndpoint(raw) {
     throw new Error("Endpoint must end with /v1/chat/completions.");
   }
   return { endpoint, originPattern: `${url.protocol}//${url.hostname}/*` };
+}
+
+function getAccessSettings() {
+  const accessClientId = cfAccessClientIdInput.value.trim();
+  const accessClientSecret = cfAccessClientSecretInput.value.trim();
+  if (Boolean(accessClientId) !== Boolean(accessClientSecret)) {
+    throw new Error("Enter both Cloudflare Access service-token values, or leave both blank.");
+  }
+  return { accessClientId, accessClientSecret };
 }
 
 async function detectServerModel(endpoint, { silent = false } = {}) {
@@ -48,11 +59,15 @@ chrome.storage.local.get(
   {
     endpoint: DEFAULT_ENDPOINT,
     model: DEFAULT_MODEL,
-    concurrency: DEFAULT_CONCURRENCY
+    concurrency: DEFAULT_CONCURRENCY,
+    accessClientId: "",
+    accessClientSecret: ""
   },
-  async ({ endpoint, model, concurrency }) => {
+  async ({ endpoint, model, concurrency, accessClientId, accessClientSecret }) => {
     endpointInput.value = endpoint;
     modelInput.value = model;
+    cfAccessClientIdInput.value = accessClientId || "";
+    cfAccessClientSecretInput.value = accessClientSecret || "";
     concurrencySelect.value = String(Math.max(1, Math.min(4, Number(concurrency) || 1)));
 
     try {
@@ -85,12 +100,13 @@ detectButton.addEventListener("click", async () => {
   status.textContent = "Checking server…";
   try {
     const { endpoint, originPattern } = validateEndpoint(endpointInput.value);
+    const access = getAccessSettings();
     const hasPermission = await chrome.permissions.contains({ origins: [originPattern] });
     if (!hasPermission) {
       const granted = await chrome.permissions.request({ origins: [originPattern] });
       if (!granted) throw new Error("Permission to contact the local model server was not granted.");
     }
-    await chrome.storage.local.set({ endpoint });
+    await chrome.storage.local.set({ endpoint, ...access });
     await detectServerModel(endpoint);
   } catch (error) {
     status.textContent = error.message || String(error);
@@ -105,6 +121,7 @@ translateButton.addEventListener("click", async () => {
 
   try {
     const { endpoint, originPattern } = validateEndpoint(endpointInput.value);
+    const access = getAccessSettings();
     const concurrency = Math.max(1, Math.min(4, Number(concurrencySelect.value) || 1));
 
     const hasPermission = await chrome.permissions.contains({ origins: [originPattern] });
@@ -118,7 +135,7 @@ translateButton.addEventListener("click", async () => {
     const model = detected || modelInput.value.trim() || DEFAULT_MODEL;
     modelInput.value = model;
 
-    await chrome.storage.local.set({ endpoint, model, concurrency });
+    await chrome.storage.local.set({ endpoint, model, concurrency, ...access });
     const tab = await getActiveTab();
     await ensureContentScript(tab.id);
     await chrome.tabs.sendMessage(tab.id, {

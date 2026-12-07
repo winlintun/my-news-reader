@@ -1,0 +1,22 @@
+[Unit]
+Description=HY-MT Burmese Translator llama-server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Replace YOUR_USER and paths with your Linux server user and directories
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/hy-mt-page-translator
+Environment="PATH=/home/YOUR_USER/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="MODELS_DIR=/home/YOUR_USER/hf_models"
+
+# Default: loopback-only (127.0.0.1:9931) for Cloudflare Tunnel.
+# Remove --cpu if your Linux server has a GPU, or adjust --threads to match CPU cores.
+ExecStart=/home/YOUR_USER/hy-mt-page-translator/run-llama.sh Hy-MT3-1.8B-Q8_0.gguf --cpu --threads 4 --port 9931
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
