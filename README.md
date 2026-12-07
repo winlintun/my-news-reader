@@ -1,5 +1,7 @@
 # HY-MT Burmese Page Translator (Local GGUF)
 
+[မြန်မာဘာသာ (Myanmar README)](README.my.md)
+
 An unpacked Chrome/Brave Manifest V3 extension that translates visible web page paragraphs, headings, and list items into **Myanmar Unicode** using a local `llama.cpp` (`llama-server`) GGUF model.
 
 Translations are inserted directly below each original block so you can read bilingual side-by-side without breaking page links or layout. Only extracted text blocks are sent to your local server—no page URLs, cookies, or full HTML.
